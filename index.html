@@ -392,8 +392,6 @@
   var RESULT_LABEL = {good:"양호", fair:"보통", bad:"불량", na:"해당없음"};
   var RESULT_SYMBOL = {good:"○", fair:"△", bad:"X", na:"-"};
 
-  var DB_KEY = "patrol-data";
-
   var state = {
     view: "list",           // list | editor
     currentId: null,
@@ -408,44 +406,114 @@
     return { entries:{}, sites:[], contractors:[], settings:{defaultInspector:""} };
   }
 
-  // ---------- storage helpers (Firestore, single combined document: one read, one write per action) ----------
-  // 기존 서버(Express+PostgreSQL)의 app_data 테이블(key/value)과 동일한 형태를,
-  // "app_data" 컬렉션의 문서 하나(id=DB_KEY)에 {value: 전체DB덩어리} 구조로 그대로 저장한다.
+  // ---------- storage helpers (Firestore, per-entry documents) ----------
+  // 예전 구조는 app_data/patrol-data 문서 하나에 전체 데이터를 통째로 저장했는데, 이 방식은
+  // Firestore 문서 1개당 1MB 제한에 걸려 저장공간(1GB)을 다 쓰기도 전에 막힌다. 그래서 이제는
+  // 점검 건(entry)마다 "entries" 컬렉션에 문서를 하나씩 따로 저장하고, 현장목록/수급자목록/설정
+  // 같은 작은 정보만 "app_data/meta" 문서 하나에 모아 저장한다. 문서 개수 제한은 사실상 없으므로
+  // 1GB 저장공간을 온전히 다 쓸 수 있다.
+  var META_DOC = "meta";
+  var OLD_DB_KEY = "patrol-data"; // 이전 방식(통합 blob)의 문서 id. 이전 데이터 자동 이전용으로만 참조.
+
   async function loadDB(){
+    var db = emptyDB();
     try{
-      var snap = await firestoreDB.collection("app_data").doc(DB_KEY).get();
-      if(snap.exists){
-        var data = snap.data();
-        if(data && data.value){
-          var parsed = data.value;
-          parsed.entries = parsed.entries || {};
-          parsed.sites = parsed.sites || [];
-          parsed.contractors = parsed.contractors || [];
-          parsed.settings = parsed.settings || {defaultInspector:""};
-          return parsed;
-        }
+      var metaSnap = await firestoreDB.collection("app_data").doc(META_DOC).get();
+      var entriesSnap = await firestoreDB.collection("entries").get();
+
+      if(!metaSnap.exists && entriesSnap.empty){
+        // 새 구조에 아무 데이터도 없다면, 예전 통합 문서에 남아있는 데이터가 있는지 확인해서
+        // 있으면 새 구조로 1회 자동 이전한다(기존 순회점검 기록을 잃지 않기 위함).
+        var migrated = await migrateOldBlobIfAny();
+        if(migrated) return migrated;
+        return db;
       }
+
+      if(metaSnap.exists){
+        var m = metaSnap.data() || {};
+        db.sites = m.sites || [];
+        db.contractors = m.contractors || [];
+        db.settings = m.settings || {defaultInspector:""};
+      }
+      entriesSnap.forEach(function(doc){ db.entries[doc.id] = doc.data(); });
     }catch(e){
       console.error("불러오기 실패", e);
       showToast("데이터를 불러오지 못했습니다. 새로고침 해주세요");
+      return emptyDB();
     }
-    return emptyDB();
+    return db;
   }
 
-  async function saveDB(){
+  async function migrateOldBlobIfAny(){
     try{
-      // Firestore는 값이 undefined인 필드가 있으면 저장 자체를 거부한다. 기존 서버가
-      // JSON.stringify로 저장하던 것과 동일하게, undefined는 사라지고 배열 안 undefined는
-      // null로 바뀌도록 한 번 JSON 왕복시켜 깨끗하게 만든 뒤 저장한다.
-      var cleanValue = JSON.parse(JSON.stringify(state.db));
-      await firestoreDB.collection("app_data").doc(DB_KEY).set({
-        value: cleanValue,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      var oldSnap = await firestoreDB.collection("app_data").doc(OLD_DB_KEY).get();
+      if(!oldSnap.exists || !oldSnap.data() || !oldSnap.data().value) return null;
+      var old = oldSnap.data().value;
+      var oldEntries = old.entries || {};
+      var ids = Object.keys(oldEntries);
+
+      // Firestore 배치 쓰기는 최대 500건까지만 되므로 400건씩 나눠서 처리
+      for(var i=0; i<ids.length; i+=400){
+        var batch = firestoreDB.batch();
+        ids.slice(i, i+400).forEach(function(id){
+          batch.set(firestoreDB.collection("entries").doc(id), oldEntries[id]);
+        });
+        await batch.commit();
+      }
+
+      var db = emptyDB();
+      db.entries = oldEntries;
+      db.sites = old.sites || [];
+      db.contractors = old.contractors || [];
+      db.settings = old.settings || {defaultInspector:""};
+      await firestoreDB.collection("app_data").doc(META_DOC).set(JSON.parse(JSON.stringify({
+        sites: db.sites, contractors: db.contractors, settings: db.settings
+      })));
+      showToast("기존 데이터를 새 저장 방식으로 이전했습니다");
+      return db;
+    }catch(e){
+      console.error("이전 데이터 이전 실패", e);
+      return null;
+    }
+  }
+
+  async function saveEntryDoc(entry){
+    try{
+      // Firestore는 undefined 필드가 있으면 저장을 거부하므로, JSON 왕복으로 정리한다.
+      var clean = JSON.parse(JSON.stringify(entry));
+      await firestoreDB.collection("entries").doc(entry.id).set(clean);
       return true;
     }catch(e){
       console.error("저장 실패", e);
       showToast("저장 중 오류가 발생했습니다"+(e && e.message ? (": "+e.message) : ""));
+      return false;
+    }
+  }
+
+  async function deleteEntryDoc(id){
+    try{
+      await firestoreDB.collection("entries").doc(id).delete();
+      return true;
+    }catch(e){
+      console.error("삭제 실패", e);
+      showToast("삭제 중 오류가 발생했습니다");
+      return false;
+    }
+  }
+
+  async function saveMeta(){
+    try{
+      var clean = JSON.parse(JSON.stringify({
+        sites: state.db.sites,
+        contractors: state.db.contractors,
+        settings: state.db.settings
+      }));
+      clean.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+      await firestoreDB.collection("app_data").doc(META_DOC).set(clean);
+      return true;
+    }catch(e){
+      console.error("설정 저장 실패", e);
+      showToast("설정 저장 중 오류가 발생했습니다");
       return false;
     }
   }
@@ -521,14 +589,15 @@
     if(entry.inspector && entry.inspector !== state.db.settings.defaultInspector){
       state.db.settings.defaultInspector = entry.inspector;
     }
-    var ok = await saveDB();
+    var ok = await saveEntryDoc(entry);
+    if(ok) await saveMeta(); // lastFormType/defaultInspector 등 작은 변경도 함께 반영
     if(ok && !opts.silent) showToast(opts.message || "저장되었습니다");
     return ok;
   }
 
   async function deleteEntryById(id){
     delete state.db.entries[id];
-    await saveDB();
+    await deleteEntryDoc(id);
   }
 
   async function addSite(name){
@@ -536,7 +605,7 @@
     if(!name) return;
     if(state.db.sites.indexOf(name) === -1){
       state.db.sites.push(name);
-      await saveDB();
+      await saveMeta();
     }
   }
   async function addContractor(company, contact){
@@ -546,7 +615,7 @@
     var exists = state.db.contractors.some(function(c){ return c.company===company && c.contact===contact; });
     if(!exists){
       state.db.contractors.push({company:company, contact:contact});
-      await saveDB();
+      await saveMeta();
     }
   }
 
