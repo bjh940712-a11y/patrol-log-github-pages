@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>작업장 순회점검일지</title>
+
+<!-- PWA: 홈 화면/바탕화면에 앱 아이콘으로 추가하기 위한 설정 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#123C5C">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="순회점검일지">
+
+<style>
+  :root{
+    --navy:#123C5C;
+    --navy-dark:#0B2A40;
+    --teal:#1D7874;
+    --teal-light:#E7F1F0;
+    --gray-bg:#F4F6F8;
+    --gray-border:#E1E5EA;
+    --text:#1F2937;
+    --muted:#6B7280;
+    --white:#FFFFFF;
+    --good:#2E7D46;
+    --good-bg:#E8F5EA;
+    --fair:#B7791F;
+    --fair-bg:#FCF3DC;
+    --bad:#DC2626;
+    --bad-bg:#FCEAEA;
+    --na:#6B7280;
+    --na-bg:#EEF0F2;
+    --blue:#3B82F6;
+    --purple:#8B5CF6;
+    --red:#EF4444;
+    --green:#22C55E;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    background:var(--gray-bg);
+    color:var(--text);
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{max-width:720px;margin:0 auto;min-height:100vh;background:var(--gray-bg);display:flex;flex-direction:column;}
+
+  /* Header */
+  .topbar{
+    background:linear-gradient(135deg,var(--navy) 0%,var(--navy-dark) 100%);
+    color:#fff;padding:18px 20px 16px;position:sticky;top:0;z-index:20;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+  }
+  .topbar .brand{font-size:12px;letter-spacing:.06em;opacity:.75;margin-bottom:2px;}
+  .topbar .title{font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:space-between;}
+  .topbar .title .back{cursor:pointer;font-size:20px;padding:2px 10px 2px 0;opacity:.9;}
+  .install-btn{
+    background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.4);
+    border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:700;cursor:pointer;
+    white-space:nowrap;margin-left:10px;
+  }
+  .ios-tip{
+    display:flex;align-items:center;gap:10px;background:var(--teal-light);color:var(--navy);
+    font-size:12.5px;line-height:1.5;padding:10px 14px;
+  }
+  .ios-tip span{flex:1;}
+  .ios-tip button{
+    background:transparent;border:none;color:var(--muted);font-size:15px;cursor:pointer;padding:2px 4px;
+  }
+
+  .content{flex:1;padding:14px 14px 90px;}
+
+  /* Buttons */
+  .btn{
+    border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;
+    cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center;
+    transition:transform .06s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--navy);color:#fff;}
+  .btn-teal{background:var(--teal);color:#fff;}
+  .btn-outline{background:#fff;color:var(--navy);border:1.5px solid var(--navy);}
+  .btn-ghost{background:transparent;color:var(--muted);}
+  .btn-danger{background:#fff;color:var(--red);border:1.5px solid #F3C6C6;}
+  .btn-block{width:100%;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  /* Floating action button */
+  .fab{
+    position:fixed;right:calc(50% - 360px + 20px);bottom:24px;z-index:30;
+    background:var(--navy);color:#fff;border:none;border-radius:30px;
+    padding:15px 22px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(18,60,92,.4);
+    display:flex;align-items:center;gap:8px;cursor:pointer;
+  }
+  @media (max-width:759px){ .fab{right:20px;} }
+
+  /* List view */
+  .filterbar{display:flex;gap:8px;margin-bottom:14px;}
+  .filterbar input[type=text]{
+    flex:1;padding:11px 14px;border-radius:10px;border:1.5px solid var(--gray-border);
+    font-size:14px;background:#fff;
+  }
+  .filterbar select{
+    padding:11px 10px;border-radius:10px;border:1.5px solid var(--gray-border);
+    font-size:14px;background:#fff;color:var(--text);
+  }
+  .empty{
+    text-align:center;color:var(--muted);padding:60px 20px;font-size:14px;line-height:1.7;
+  }
+  .empty .icon{font-size:38px;display:block;margin-bottom:10px;}
+
+  .card{
+    background:#fff;border-radius:var(--radius);padding:16px;margin-bottom:12px;
+    border:1px solid var(--gray-border);border-left:4px solid var(--teal);
+    box-shadow:0 1px 3px rgba(0,0,0,.04);
+  }
+  .card.draft{border-left-color:#C9CDD3;}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+  .card-site{font-weight:700;font-size:15px;color:var(--navy);}
+  .card-date{font-size:12.5px;color:var(--muted);margin-top:2px;}
+  .badge{
+    font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;white-space:nowrap;
+  }
+  .badge.completed{background:var(--good-bg);color:var(--good);}
+  .badge.draft{background:var(--na-bg);color:var(--na);}
+  .card-sub{font-size:13px;color:var(--text);margin-bottom:12px;}
+  .card-sub span{color:var(--muted);}
+  .card-actions{display:flex;gap:8px;}
+  .card-actions .btn{flex:1;padding:9px 10px;font-size:13px;}
+
+  /* Section styles (editor) */
+  .section{
+    background:#fff;border-radius:var(--radius);margin-bottom:14px;overflow:hidden;
+    border:1px solid var(--gray-border);
+  }
+  .section-header{
+    background:var(--navy);color:#fff;padding:11px 16px;font-size:13.5px;font-weight:700;
+    display:flex;align-items:center;gap:8px;letter-spacing:.02em;
+  }
+  .section-body{padding:16px;}
+  .field{margin-bottom:14px;}
+  .field:last-child{margin-bottom:0;}
+  .field label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px;}
+  .field input[type=text],.field input[type=date],.field select,.field textarea{
+    width:100%;padding:11px 12px;border-radius:9px;border:1.5px solid var(--gray-border);
+    font-size:14.5px;color:var(--text);background:#fff;font-family:inherit;
+  }
+  .field textarea{resize:vertical;min-height:70px;}
+  .row-flex{display:flex;gap:8px;}
+  .row-flex > *{flex:1;}
+  .add-chip-btn{
+    flex:0 0 auto;width:44px;background:var(--teal-light);color:var(--teal);border:1.5px solid var(--teal);
+    border-radius:9px;font-size:18px;font-weight:700;cursor:pointer;
+  }
+
+  /* Checklist */
+  .check-row{
+    padding:13px 0;border-bottom:1px solid var(--gray-border);
+  }
+  .check-row:last-child{border-bottom:none;}
+  .check-row-top{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px;}
+  .check-no{
+    flex:0 0 24px;height:24px;border-radius:50%;background:var(--teal-light);color:var(--teal);
+    font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  .check-text{font-size:14px;line-height:1.45;flex:1;}
+  .result-btns{display:flex;gap:6px;margin-left:34px;margin-bottom:6px;flex-wrap:wrap;}
+  .rbtn{
+    flex:1;min-width:60px;padding:9px 4px;border-radius:8px;border:1.5px solid var(--gray-border);
+    background:#fff;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;text-align:center;
+  }
+  .rbtn.sel-good{background:var(--good-bg);border-color:var(--good);color:var(--good);}
+  .rbtn.sel-fair{background:var(--fair-bg);border-color:var(--fair);color:var(--fair);}
+  .rbtn.sel-bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);}
+  .rbtn.sel-na{background:var(--na-bg);border-color:#B7BCC4;color:var(--na);}
+  .note-toggle{
+    margin-left:34px;font-size:12px;color:var(--teal);cursor:pointer;font-weight:600;
+  }
+  .note-input{margin-left:34px;margin-top:6px;}
+  .note-input input{
+    width:100%;padding:8px 10px;border-radius:7px;border:1.5px solid var(--gray-border);font-size:13px;
+  }
+
+  /* Signature preview box (tap to open fullscreen signing) */
+  .sig-box{
+    border:1.5px dashed var(--gray-border);border-radius:10px;background:#FAFBFC;
+    min-height:130px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;overflow:hidden;
+  }
+  .sig-placeholder-text{color:#9AA1AB;font-size:13.5px;padding:20px;text-align:center;line-height:1.6;}
+  .sig-preview-img{max-width:100%;max-height:170px;display:block;}
+  .sig-actions{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
+  .sig-status{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px;}
+  .sig-status.done{color:var(--good);font-weight:700;}
+
+  /* Fullscreen signature modal */
+  .sig-modal{
+    position:fixed;inset:0;background:#fff;z-index:500;display:flex;flex-direction:column;
+  }
+  .sig-modal-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 18px;background:var(--navy);color:#fff;flex:0 0 auto;
+  }
+  .sig-modal-title{font-size:16px;font-weight:700;}
+  .sig-modal-close{
+    background:transparent;border:1.5px solid rgba(255,255,255,.55);color:#fff;
+    border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;
+  }
+  .sig-modal-hint{
+    padding:10px 18px;font-size:12.5px;color:var(--muted);background:var(--teal-light);flex:0 0 auto;
+  }
+  .sig-modal-canvas-wrap{flex:1;padding:14px;min-height:0;}
+  #sigModalCanvas{
+    width:100%;height:100%;display:block;border:1.5px dashed var(--gray-border);
+    border-radius:12px;touch-action:none;background:#fff;
+  }
+  .sig-modal-actions{
+    display:flex;gap:10px;padding:14px 18px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--gray-border);flex:0 0 auto;
+  }
+  .sig-modal-actions .btn{flex:1;}
+
+  .action-bar{
+    display:flex;gap:10px;position:sticky;bottom:0;background:var(--gray-bg);
+    padding:12px 0 4px;margin-top:6px;
+  }
+  .action-bar .btn{flex:1;}
+
+  .legend-note{font-size:12px;color:var(--muted);background:var(--teal-light);padding:9px 12px;border-radius:8px;margin-bottom:14px;line-height:1.6;}
+
+  /* Segmented form-type tabs */
+  .seg-control{
+    position:relative;display:flex;background:var(--gray-bg);border-radius:10px;padding:4px;gap:4px;
+  }
+  .seg-indicator{
+    position:absolute;top:4px;bottom:4px;background:var(--navy);border-radius:8px;
+    transition:left .25s cubic-bezier(.4,0,.2,1), width .25s cubic-bezier(.4,0,.2,1);z-index:1;
+  }
+  .seg-btn{
+    position:relative;z-index:2;flex:1;border:none;background:transparent;padding:12px 6px;
+    border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;
+    text-align:center;transition:color .2s ease;line-height:1.35;
+  }
+  .seg-btn.active{color:#fff;}
+  .seg-caption{font-size:12px;color:var(--muted);margin-top:8px;text-align:right;}
+  .subtype-label{font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 0 6px;}
+  .subtype-row{display:flex;gap:8px;}
+  .subtype-chip{
+    flex:1;padding:11px 8px;border-radius:9px;border:1.5px solid var(--gray-border);
+    background:#fff;font-size:13.5px;font-weight:700;color:var(--text);cursor:pointer;text-align:center;
+  }
+  .subtype-chip.active{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);}
+
+  /* Print area - hidden on screen by default. These content styles are NOT
+     scoped to @media print, so html2canvas (used for direct-to-folder PDF
+     export) can render them correctly even when not actually printing. */
+  #printArea{display:none;background:#fff;color:#000;}
+  .p-title{text-align:center;font-size:20px;font-weight:800;margin-bottom:4px;}
+  .p-circle{
+    display:inline-block;border:2.5px solid #D10000;border-radius:999px;
+    padding:0px 11px;line-height:1.5;color:inherit;
+  }
+  .p-form{font-size:11px;color:#555;text-align:right;margin-bottom:10px;}
+  .p-meta{font-size:13px;line-height:2;margin-bottom:14px;}
+  .p-table{width:100%;border-collapse:collapse;font-size:12px;}
+  .p-table th,.p-table td{border:1px solid #333;padding:6px 8px;}
+  .p-table th{background:#eee;}
+  .p-no{width:32px;text-align:center;}
+  .p-result{width:70px;text-align:center;}
+  .p-note{width:130px;font-size:11px;}
+  .p-etc{margin-top:14px;font-size:12.5px;border:1px solid #333;padding:10px;min-height:50px;}
+  .p-sign{margin-top:20px;display:flex;justify-content:space-between;align-items:flex-end;font-size:12.5px;}
+  .p-sign img{height:70px;border-bottom:1px solid #333;}
+  .p-legend{font-size:11px;text-align:right;color:#555;margin-top:6px;}
+  .p-footer{font-size:10.5px;color:#555;margin-top:24px;}
+
+  @media print{
+    #app{display:none !important;}
+    #toast{display:none !important;}
+    .sig-modal{display:none !important;}
+    #printArea{display:block !important;width:100%;padding:20px;}
+  }
+
+  .loading-screen{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;
+    color:var(--muted);font-size:14px;gap:10px;
+  }
+  .spinner{
+    width:26px;height:26px;border:3px solid var(--gray-border);border-top-color:var(--navy);
+    border-radius:50%;animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .toast{
+    position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+    background:var(--navy-dark);color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;
+    z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.2);opacity:0;transition:opacity .2s ease;pointer-events:none;
+  }
+  .toast.show{opacity:1;}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- Firebase (Firestore) - Railway+PostgreSQL 서버 대신 데이터 저장/조회를 여기서 직접 처리한다.
+     compat(네임스페이스) 빌드를 써서 기존 클래식 script 구조(모듈 아님)를 그대로 유지한다. -->
+<script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore-compat.js"></script>
+<script>
+  var firebaseConfig = {
+    apiKey: "AIzaSyCvnzRE_Rokhee4Jzhb6A6Xutm2FAJVuLY",
+    authDomain: "patrol-log-27942.firebaseapp.com",
+    projectId: "patrol-log-27942",
+    storageBucket: "patrol-log-27942.firebasestorage.app",
+    messagingSenderId: "766088948342",
+    appId: "1:766088948342:web:90e8dafe49c38fc6a74d57"
+  };
+  firebase.initializeApp(firebaseConfig);
+  var firestoreDB = firebase.firestore();
+</script>
+</head>
+<body>
+<div id="app"><div class="loading-screen"><div class="spinner"></div><div>불러오는 중…</div></div></div>
+<div id="toast" class="toast"></div>
+
+<!-- Hidden print template -->
+<div id="printArea"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var FORM_TYPES = {
+    pipe: {
+      id: "pipe",
+      formNo: "서식 10",
+      label: "배관, 포장공사",
+      subTypes: [ {id:"pipeline", label:"배관"}, {id:"paving", label:"포장공사"} ],
+      items: [
+        "안전표지판 및 교통안전시설물 설치상태는 양호한가?",
+        "작업자의 복장과 보호구 착용상태는 양호한가?",
+        "작업시작 전 안전교육을 실시하고 있는가?",
+        "작업장내 장비, 공구는 정리정돈이 잘 되어 있는가?",
+        "신호수의 배치상태는 양호한가?",
+        "차량유도원은 적절히 배치 되어 있는가?",
+        "차량고임목을 설치 하는가?",
+        "자재적재 시 흘러내림 방지를 위해 고임목을 설치하는가?",
+        "중량물(자재 등) 운반 시 안전하게 취급하는가?",
+        "현장대리인이 현장에 상주하고 있는가?",
+        "현장작업 시 감시원이 배치되어 있는가?",
+        "현장에 항상 토류벽을 배치하고 필요 시 적절히 사용하는가?",
+        "야간작업 시 등화 및 야간안전용품을 구비, 사용하는가?",
+        "불안전하게 무리한 작업을 진행하고 있지는 않은가?",
+        "혹서기 작업자의 안전보건을 위해 필요한 조치를 취하는가"
+      ]
+    },
+    ndt: {
+      id: "ndt",
+      formNo: "서식 11",
+      label: "비파괴, 천공/절단연결 작업",
+      subTypes: [ {id:"ndt", label:"비파괴"}, {id:"cutting", label:"천공/절단연결 작업"} ],
+      items: [
+        "작업자는 안전수칙을 숙지하고 작업에 임하는가?",
+        "작업자의 복장과 보호구 착용상태는 양호한가?",
+        "충분한 작업공간이 확보된 후 작업에 임하는가?",
+        "작업장내 장비, 공구는 정리정돈이 잘 되어 있는가?",
+        "작업장 내 안전감시원은 배치되어 있는가?",
+        "굴착부의 작업공간에 사다리가 설치되어 있는가?",
+        "작업차량은 고임목을 설치 하는가?",
+        "작업장 주위 인화물질 제거를 확인 후 작업에 임하는가?",
+        "작업장내 소화기를 비치 하였는가?",
+        "중량물(자재 등) 운반 시 안전하게 취급하는가?",
+        "굴착부 작업 시 붕괴, 낙석에 대비한 조치가 이루어 졌는가?",
+        "작업장 주위 선량한도를 측정하고 있는가?",
+        "방사능위험 표지판을 설치하고 주의경계를 하고 있는가?",
+        "불안전하게 무리한 작업을 진행하고 있지는 않은가?",
+        "작업구역 내 작업자 외 출입을 통제하고 있는가?"
+      ]
+    }
+  };
+  var FORM_TYPE_KEYS = Object.keys(FORM_TYPES);
+
+  function buildItems(formType){
+    var def = FORM_TYPES[formType] || FORM_TYPES.pipe;
+    return def.items.map(function(text, i){ return {no:i+1, text:text, result:null, note:""}; });
+  }
+
+  var RESULT_LABEL = {good:"양호", fair:"보통", bad:"불량", na:"해당없음"};
+  var RESULT_SYMBOL = {good:"○", fair:"△", bad:"X", na:"-"};
+
+  var state = {
+    view: "list",           // list | editor
+    currentId: null,
+    db: null,               // { entries:{id:entry}, sites:[], contractors:[{company,contact}], settings:{defaultInspector} }
+    entry: null,            // current entry being edited
+    noteOpen: {}            // track which item notes are expanded {itemIdx: bool}
+  };
+
+  var root = document.getElementById("app");
+
+  function emptyDB(){
+    return { entries:{}, sites:[], contractors:[], settings:{defaultInspector:""} };
+  }
+
+  // ---------- storage helpers (Firestore, per-entry documents) ----------
+  // 예전 구조는 app_data/patrol-data 문서 하나에 전체 데이터를 통째로 저장했는데, 이 방식은
+  // Firestore 문서 1개당 1MB 제한에 걸려 저장공간(1GB)을 다 쓰기도 전에 막힌다. 그래서 이제는
+  // 점검 건(entry)마다 "entries" 컬렉션에 문서를 하나씩 따로 저장하고, 현장목록/수급자목록/설정
+  // 같은 작은 정보만 "app_data/meta" 문서 하나에 모아 저장한다. 문서 개수 제한은 사실상 없으므로
+  // 1GB 저장공간을 온전히 다 쓸 수 있다.
+  var META_DOC = "meta";
+  var OLD_DB_KEY = "patrol-data"; // 이전 방식(통합 blob)의 문서 id. 이전 데이터 자동 이전용으로만 참조.
+
+  async function loadDB(){
+    var db = emptyDB();
+    try{
+      var metaSnap = await firestoreDB.collection("app_data").doc(META_DOC).get();
+      var entriesSnap = await firestoreDB.collection("entries").get();
+
+      if(!metaSnap.exists && entriesSnap.empty){
+        // 새 구조에 아무 데이터도 없다면, 예전 통합 문서에 남아있는 데이터가 있는지 확인해서
+        // 있으면 새 구조로 1회 자동 이전한다(기존 순회점검 기록을 잃지 않기 위함).
+        var migrated = await migrateOldBlobIfAny();
+        if(migrated) return migrated;
+        return db;
+      }
+
+      if(metaSnap.exists){
+        var m = metaSnap.data() || {};
+        db.sites = m.sites || [];
+        db.contractors = m.contractors || [];
+        db.settings = m.settings || {defaultInspector:""};
+      }
+      entriesSnap.forEach(function(doc){ db.entries[doc.id] = doc.data(); });
+    }catch(e){
+      console.error("불러오기 실패", e);
+      showToast("데이터를 불러오지 못했습니다. 새로고침 해주세요");
+      return emptyDB();
+    }
+    return db;
+  }
+
+  async function migrateOldBlobIfAny(){
+    try{
+      var oldSnap = await firestoreDB.collection("app_data").doc(OLD_DB_KEY).get();
+      if(!oldSnap.exists || !oldSnap.data() || !oldSnap.data().value) return null;
+      var old = oldSnap.data().value;
+      var oldEntries = old.entries || {};
+      var ids = Object.keys(oldEntries);
+
+      // Firestore 배치 쓰기는 최대 500건까지만 되므로 400건씩 나눠서 처리
+      for(var i=0; i<ids.length; i+=400){
+        var batch = firestoreDB.batch();
+        ids.slice(i, i+400).forEach(function(id){
+          batch.set(firestoreDB.collection("entries").doc(id), oldEntries[id]);
+        });
+        await batch.commit();
+      }
+
+      var db = emptyDB();
+      db.entries = oldEntries;
+      db.sites = old.sites || [];
+      db.contractors = old.contractors || [];
+      db.settings = old.settings || {defaultInspector:""};
+      await firestoreDB.collection("app_data").doc(META_DOC).set(JSON.parse(JSON.stringify({
+        sites: db.sites, contractors: db.contractors, settings: db.settings
+      })));
+      showToast("기존 데이터를 새 저장 방식으로 이전했습니다");
+      return db;
+    }catch(e){
+      console.error("이전 데이터 이전 실패", e);
+      return null;
+    }
+  }
+
+  async function saveEntryDoc(entry){
+    try{
+      // Firestore는 undefined 필드가 있으면 저장을 거부하므로, JSON 왕복으로 정리한다.
+      var clean = JSON.parse(JSON.stringify(entry));
+      await firestoreDB.collection("entries").doc(entry.id).set(clean);
+      return true;
+    }catch(e){
+      console.error("저장 실패", e);
+      showToast("저장 중 오류가 발생했습니다"+(e && e.message ? (": "+e.message) : ""));
+      return false;
+    }
+  }
+
+  async function deleteEntryDoc(id){
+    try{
+      await firestoreDB.collection("entries").doc(id).delete();
+      return true;
+    }catch(e){
+      console.error("삭제 실패", e);
+      showToast("삭제 중 오류가 발생했습니다");
+      return false;
+    }
+  }
+
+  async function saveMeta(){
+    try{
+      var clean = JSON.parse(JSON.stringify({
+        sites: state.db.sites,
+        contractors: state.db.contractors,
+        settings: state.db.settings
+      }));
+      clean.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+      await firestoreDB.collection("app_data").doc(META_DOC).set(clean);
+      return true;
+    }catch(e){
+      console.error("설정 저장 실패", e);
+      showToast("설정 저장 중 오류가 발생했습니다");
+      return false;
+    }
+  }
+
+  function showToast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function(){ t.classList.remove("show"); }, 2000);
+  }
+
+  function uid(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function formatDateKR(iso){
+    if(!iso) return "";
+    var p = iso.split("-");
+    if(p.length!==3) return iso;
+    return p[0]+"년 "+parseInt(p[1],10)+"월 "+parseInt(p[2],10)+"일";
+  }
+  function escapeHtml(s){
+    if(s===undefined||s===null) return "";
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  // ---------- data init ----------
+  async function loadAll(){
+    state.db = await loadDB();
+  }
+
+  function getEntryList(){
+    var entries = state.db.entries || {};
+    var list = Object.keys(entries).map(function(id){
+      var e = entries[id];
+      return {id:e.id, date:e.date, site:e.site, contractorCompany:e.contractorCompany, status:e.status, updatedAt:e.updatedAt, formType:e.formType||"pipe"};
+    });
+    list.sort(function(a,b){ return (b.updatedAt||0) - (a.updatedAt||0); });
+    return list;
+  }
+
+  function blankEntry(){
+    var sites = state.db.sites, contractors = state.db.contractors, settings = state.db.settings;
+    var formType = (settings && settings.lastFormType) || "pipe";
+    return {
+      id: uid(),
+      date: todayStr(),
+      formType: formType,
+      subType: null,
+      site: sites[0] || "",
+      inspector: settings.defaultInspector || "",
+      contractorCompany: (contractors[0] && contractors[0].company) || "",
+      contractorContact: (contractors[0] && contractors[0].contact) || "",
+      items: buildItems(formType),
+      etc: "",
+      signature: null,
+      status: "draft",
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+  }
+
+  async function persistEntry(entry, opts){
+    opts = opts || {};
+    entry.updatedAt = Date.now();
+    state.db.entries[entry.id] = entry;
+    if(entry.inspector && entry.inspector !== state.db.settings.defaultInspector){
+      state.db.settings.defaultInspector = entry.inspector;
+    }
+    var ok = await saveEntryDoc(entry);
+    if(ok) await saveMeta(); // lastFormType/defaultInspector 등 작은 변경도 함께 반영
+    if(ok && !opts.silent) showToast(opts.message || "저장되었습니다");
+    return ok;
+  }
+
+  async function deleteEntryById(id){
+    delete state.db.entries[id];
+    await deleteEntryDoc(id);
+  }
+
+  async function addSite(name){
+    name = (name||"").trim();
+    if(!name) return;
+    if(state.db.sites.indexOf(name) === -1){
+      state.db.sites.push(name);
+      await saveMeta();
+    }
+  }
+  async function addContractor(company, contact){
+    company = (company||"").trim();
+    contact = (contact||"").trim();
+    if(!company) return;
+    var exists = state.db.contractors.some(function(c){ return c.company===company && c.contact===contact; });
+    if(!exists){
+      state.db.contractors.push({company:company, contact:contact});
+      await saveMeta();
+    }
+  }
+
+  // ---------- rendering ----------
+  function render(){
+    if(typeof ORIGINAL_TITLE !== "undefined" && document.title !== ORIGINAL_TITLE) document.title = ORIGINAL_TITLE;
+    if(state.view === "list") renderList();
+    else if(state.view === "editor") renderEditor();
+  }
+
+  function renderList(){
+    var html = "";
+    html += '<div class="topbar"><div class="brand">서라벌도시가스㈜</div>';
+    html += '<div class="title"><span style="flex:1">작업장 순회점검일지</span>';
+    if(deferredInstallPrompt){
+      html += '<button class="install-btn" id="installBtn">📲 홈 화면에 추가</button>';
+    }
+    html += '</div></div>';
+    if(isIOS() && !isStandaloneMode() && !localStorage.getItem("hideIosInstallTip")){
+      html += '<div class="ios-tip" id="iosTip">';
+      html += '<span>아이폰: 하단 공유 <b>⬆️</b> 아이콘 → <b>"홈 화면에 추가"</b>를 누르면 앱 아이콘처럼 쓸 수 있어요</span>';
+      html += '<button id="iosTipClose" aria-label="닫기">✕</button>';
+      html += '</div>';
+    }
+    html += '<div class="content">';
+    html += '<div class="filterbar">';
+    html += '<input type="text" id="searchBox" placeholder="현장명 또는 수급자로 검색" value="'+escapeHtml(state._search||"")+'">';
+    html += '<select id="statusFilter">';
+    html += '<option value="all"'+(state._filter==="all"||!state._filter?" selected":"")+'>전체</option>';
+    html += '<option value="draft"'+(state._filter==="draft"?" selected":"")+'>임시저장</option>';
+    html += '<option value="completed"'+(state._filter==="completed"?" selected":"")+'>완료</option>';
+    html += '</select></div>';
+
+    var fullList = getEntryList();
+    var list = fullList.slice();
+    var search = (state._search||"").trim().toLowerCase();
+    if(search){
+      list = list.filter(function(e){
+        return (e.site||"").toLowerCase().indexOf(search)>=0 || (e.contractorCompany||"").toLowerCase().indexOf(search)>=0;
+      });
+    }
+    if(state._filter && state._filter!=="all"){
+      list = list.filter(function(e){ return e.status === state._filter; });
+    }
+
+    if(list.length === 0){
+      html += '<div class="empty"><span class="icon">📋</span>';
+      html += (fullList.length===0 ? "아직 작성된 점검일지가 없습니다.<br>오른쪽 아래 버튼으로 새 점검일지를 시작하세요." : "조건에 맞는 점검일지가 없습니다.");
+      html += '</div>';
+    } else {
+      list.forEach(function(e){
+        var fLabel = (FORM_TYPES[e.formType] || FORM_TYPES.pipe).label;
+        html += '<div class="card '+(e.status!=="completed"?"draft":"")+'" data-id="'+e.id+'">';
+        html += '<div class="card-top"><div><div class="card-site">'+escapeHtml(e.site||"(현장명 미입력)")+'</div>';
+        html += '<div class="card-date">'+formatDateKR(e.date)+' · '+escapeHtml(fLabel)+'</div></div>';
+        html += '<span class="badge '+(e.status==="completed"?"completed":"draft")+'">'+(e.status==="completed"?"완료":"임시저장")+'</span></div>';
+        html += '<div class="card-sub"><span>수급자 </span>'+escapeHtml(e.contractorCompany||"-")+'</div>';
+        html += '<div class="card-actions">';
+        html += '<button class="btn btn-outline" data-action="open" data-id="'+e.id+'">열기</button>';
+        html += '<button class="btn btn-ghost" data-action="print" data-id="'+e.id+'">인쇄</button>';
+        if(FS_ACCESS_SUPPORTED){
+          html += '<button class="btn btn-ghost" data-action="pdffolder" data-id="'+e.id+'">📁폴더저장</button>';
+        }
+        html += '<button class="btn btn-danger" data-action="delete" data-id="'+e.id+'">삭제</button>';
+        html += '</div></div>';
+      });
+    }
+    html += '</div>';
+    html += '<button class="fab" id="newBtn">+ 새 점검일지</button>';
+    root.innerHTML = html;
+
+    var installBtn = document.getElementById("installBtn");
+    if(installBtn){
+      installBtn.onclick = async function(){
+        if(!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try{ await deferredInstallPrompt.userChoice; }catch(e){}
+        deferredInstallPrompt = null;
+        renderList();
+      };
+    }
+    var iosTipClose = document.getElementById("iosTipClose");
+    if(iosTipClose){
+      iosTipClose.onclick = function(){
+        localStorage.setItem("hideIosInstallTip", "1");
+        var tip = document.getElementById("iosTip");
+        if(tip) tip.remove();
+      };
+    }
+
+    document.getElementById("newBtn").onclick = function(){
+      state.entry = blankEntry();
+      state.view = "editor";
+      state.noteOpen = {};
+      render();
+    };
+    document.getElementById("searchBox").oninput = function(e){ state._search = e.target.value; renderList(); };
+    document.getElementById("statusFilter").onchange = function(e){ state._filter = e.target.value; renderList(); };
+
+    root.querySelectorAll('[data-action="open"]').forEach(function(btn){
+      btn.onclick = function(){
+        var id = btn.getAttribute("data-id");
+        var entry = state.db.entries[id];
+        if(!entry){ showToast("불러오기에 실패했습니다"); return; }
+        state.entry = entry;
+        state.view = "editor";
+        state.noteOpen = {};
+        render();
+      };
+    });
+    root.querySelectorAll('[data-action="print"]').forEach(function(btn){
+      btn.onclick = function(){
+        var id = btn.getAttribute("data-id");
+        var entry = state.db.entries[id];
+        if(!entry){ showToast("불러오기에 실패했습니다"); return; }
+        printEntry(entry);
+      };
+    });
+    root.querySelectorAll('[data-action="pdffolder"]').forEach(function(btn){
+      btn.onclick = function(){
+        var id = btn.getAttribute("data-id");
+        var entry = state.db.entries[id];
+        if(!entry){ showToast("불러오기에 실패했습니다"); return; }
+        saveEntryPdfToFolder(entry, false);
+      };
+    });
+    root.querySelectorAll('[data-action="delete"]').forEach(function(btn){
+      btn.onclick = async function(){
+        var id = btn.getAttribute("data-id");
+        if(!confirm("이 점검일지를 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.")) return;
+        await deleteEntryById(id);
+        showToast("삭제되었습니다");
+        renderList();
+      };
+    });
+  }
+
+  function renderEditor(){
+    var entry = state.entry;
+    if(!entry.formType) entry.formType = "pipe";       // 이전 버전 데이터 호환
+    if(!entry.items || !entry.items.length) entry.items = buildItems(entry.formType);
+    var html = "";
+    html += '<div class="topbar"><div class="brand">서라벌도시가스㈜</div>';
+    html += '<div class="title"><span class="back" id="backBtn">‹</span><span style="flex:1">점검일지 작성</span>';
+    html += '<span class="badge '+(entry.status==="completed"?"completed":"draft")+'">'+(entry.status==="completed"?"완료":"임시저장")+'</span></div></div>';
+    html += '<div class="content">';
+
+    // 점검 서식 선택 (탭)
+    html += '<div class="section"><div class="section-header">📄 점검 서식</div><div class="section-body">';
+    html += '<div class="seg-control" id="segControl">';
+    var segIdx = FORM_TYPE_KEYS.indexOf(entry.formType);
+    if(segIdx < 0) segIdx = 0;
+    var segPct = 100 / FORM_TYPE_KEYS.length;
+    html += '<div class="seg-indicator" style="left:calc('+(segIdx*segPct)+'% + 4px);width:calc('+segPct+'% - 8px);"></div>';
+    FORM_TYPE_KEYS.forEach(function(key){
+      var f = FORM_TYPES[key];
+      html += '<button type="button" class="seg-btn'+(key===entry.formType?" active":"")+'" data-type="'+key+'">'+escapeHtml(f.label)+'</button>';
+    });
+    html += '</div>';
+    html += '<div class="seg-caption">'+escapeHtml(FORM_TYPES[entry.formType].formNo)+'</div>';
+
+    var curFormDef = FORM_TYPES[entry.formType];
+    if(curFormDef.subTypes && curFormDef.subTypes.length){
+      html += '<div class="subtype-label">해당 작업 구분 <span style="font-weight:400;color:var(--muted);">(인쇄 시 빨간 원으로 표시됩니다)</span></div>';
+      html += '<div class="subtype-row">';
+      curFormDef.subTypes.forEach(function(st){
+        html += '<button type="button" class="subtype-chip'+(entry.subType===st.id?" active":"")+'" data-sub="'+st.id+'">'+escapeHtml(st.label)+'</button>';
+      });
+      html += '</div>';
+    }
+    html += '</div></div>';
+
+    html += '<div class="legend-note">범례&nbsp; ○ 양호 &nbsp;&nbsp; △ 보통 &nbsp;&nbsp; X 불량 &nbsp;&nbsp; − 해당없음</div>';
+
+    // 기본정보
+    html += '<div class="section"><div class="section-header">📌 기본정보</div><div class="section-body">';
+    html += '<div class="field"><label>점검일</label><input type="date" id="f-date" value="'+escapeHtml(entry.date)+'"></div>';
+
+    html += '<div class="field"><label>현장명</label><div class="row-flex">';
+    html += '<select id="f-site">';
+    if(state.db.sites.length===0) html += '<option value="">현장을 추가해주세요</option>';
+    state.db.sites.forEach(function(s){ html += '<option value="'+escapeHtml(s)+'"'+(s===entry.site?" selected":"")+'>'+escapeHtml(s)+'</option>'; });
+    html += '</select><button class="add-chip-btn" id="addSiteBtn" type="button">＋</button></div></div>';
+
+    html += '<div class="field"><label>점검자</label><input type="text" id="f-inspector" value="'+escapeHtml(entry.inspector)+'" placeholder="점검자 성명"></div>';
+
+    html += '<div class="field"><label>수급자</label><div class="row-flex">';
+    html += '<select id="f-contractor">';
+    if(state.db.contractors.length===0) html += '<option value="">수급자를 추가해주세요</option>';
+    state.db.contractors.forEach(function(c,i){
+      var val = c.company+"|||"+c.contact;
+      var selected = (c.company===entry.contractorCompany && c.contact===entry.contractorContact) ? " selected" : "";
+      var label = c.company + (c.contact ? " · "+c.contact : "");
+      html += '<option value="'+escapeHtml(val)+'"'+selected+'>'+escapeHtml(label)+'</option>';
+    });
+    html += '</select><button class="add-chip-btn" id="addContractorBtn" type="button">＋</button></div></div>';
+
+    html += '</div></div>'; // section
+
+    // 점검항목
+    html += '<div class="section"><div class="section-header">✅ 점검항목</div><div class="section-body" style="padding:8px 16px;">';
+    entry.items.forEach(function(item, idx){
+      html += '<div class="check-row">';
+      html += '<div class="check-row-top"><div class="check-no">'+item.no+'</div><div class="check-text">'+escapeHtml(item.text)+'</div></div>';
+      html += '<div class="result-btns" data-idx="'+idx+'">';
+      ["good","fair","bad","na"].forEach(function(r){
+        var sel = item.result===r ? " sel-"+r : "";
+        html += '<button type="button" class="rbtn'+sel+'" data-r="'+r+'" data-idx="'+idx+'">'+RESULT_LABEL[r]+'</button>';
+      });
+      html += '</div>';
+      html += '<div class="note-toggle" data-idx="'+idx+'">'+(item.note ? "비고: "+escapeHtml(item.note) : "+ 비고 추가")+'</div>';
+      if(state.noteOpen[idx]){
+        html += '<div class="note-input"><input type="text" data-idx="'+idx+'" class="note-field" value="'+escapeHtml(item.note)+'" placeholder="비고 입력"></div>';
+      }
+      html += '</div>';
+    });
+    html += '</div></div>';
+
+    // 특이사항
+    html += '<div class="section"><div class="section-header">📝 특이사항</div><div class="section-body">';
+    html += '<div class="field" style="margin-bottom:0;"><textarea id="f-etc" placeholder="특이사항이 있으면 입력하세요">'+escapeHtml(entry.etc)+'</textarea></div>';
+    html += '</div></div>';
+
+    // 서명
+    html += '<div class="section"><div class="section-header">✍️ 수급인 서명</div><div class="section-body">';
+    html += '<div class="sig-box" id="sigOpenBox">';
+    if(entry.signature){
+      html += '<img src="'+entry.signature+'" class="sig-preview-img" alt="서명">';
+    } else {
+      html += '<div class="sig-placeholder-text">탭하여 전체화면으로<br>서명하기</div>';
+    }
+    html += '</div>';
+    html += '<div class="sig-actions"><div class="sig-status'+(entry.signature?" done":"")+'">'+(entry.signature?"✓ 서명 완료":"서명 대기중")+'</div>';
+    html += '<button class="btn btn-ghost" id="clearSigBtn" type="button">지우기</button></div>';
+    html += '</div></div>';
+
+    // action bar
+    html += '<div class="action-bar">';
+    html += '<button class="btn btn-outline" id="saveDraftBtn">임시저장</button>';
+    html += '<button class="btn btn-teal" id="printBtn">인쇄</button>';
+    html += '<button class="btn btn-primary" id="completeBtn">완료 처리</button>';
+    html += '</div>';
+    if(FS_ACCESS_SUPPORTED){
+      html += '<div class="action-bar" style="margin-top:0;padding-top:0;">';
+      html += '<button class="btn btn-teal" id="pdfFolderBtn">📁 지정 폴더에 PDF 저장</button>';
+      html += '<button class="btn btn-ghost" id="pdfFolderChangeBtn" style="flex:0 0 auto;">폴더 변경</button>';
+      html += '</div>';
+    }
+
+    html += '</div>'; // content
+    root.innerHTML = html;
+
+    document.getElementById("backBtn").onclick = function(){
+      collectForm();
+      persistEntry(state.entry, {silent:true}).then(function(){
+        state.view = "list"; render();
+      });
+    };
+
+    root.querySelectorAll("#segControl .seg-btn").forEach(function(btn){
+      btn.onclick = function(){
+        var type = btn.getAttribute("data-type");
+        if(type === entry.formType) return;
+        var hasData = entry.items.some(function(it){ return it.result || (it.note && it.note.trim()); });
+        function doSwitch(){
+          collectForm();
+          entry.formType = type;
+          entry.subType = null;
+          entry.items = buildItems(type);
+          state.db.settings.lastFormType = type;
+          renderEditor();
+        }
+        if(hasData){
+          if(confirm("점검 서식을 변경하면 현재 입력된 점검항목 결과가 초기화됩니다. 계속하시겠습니까?")) doSwitch();
+        } else {
+          doSwitch();
+        }
+      };
+    });
+
+    root.querySelectorAll(".subtype-chip").forEach(function(btn){
+      btn.onclick = function(){
+        var sub = btn.getAttribute("data-sub");
+        collectForm();
+        entry.subType = (entry.subType === sub) ? null : sub;
+        renderEditor();
+      };
+    });
+
+    document.getElementById("addSiteBtn").onclick = async function(){
+      var name = prompt("추가할 현장명을 입력하세요");
+      if(name && name.trim()){
+        collectForm();
+        await addSite(name.trim());
+        entry.site = name.trim();
+        renderEditor();
+      }
+    };
+    document.getElementById("addContractorBtn").onclick = async function(){
+      var company = prompt("수급업체명을 입력하세요");
+      if(!company || !company.trim()) return;
+      var contact = prompt("담당자명 (선택, 없으면 취소 또는 빈칸)") || "";
+      collectForm();
+      await addContractor(company.trim(), contact.trim());
+      entry.contractorCompany = company.trim();
+      entry.contractorContact = contact.trim();
+      renderEditor();
+    };
+
+    document.getElementById("f-contractor").onchange = function(e){
+      var parts = e.target.value.split("|||");
+      entry.contractorCompany = parts[0] || "";
+      entry.contractorContact = parts[1] || "";
+    };
+
+    root.querySelectorAll(".rbtn").forEach(function(btn){
+      btn.onclick = function(){
+        var idx = parseInt(btn.getAttribute("data-idx"),10);
+        var r = btn.getAttribute("data-r");
+        collectForm();
+        entry.items[idx].result = (entry.items[idx].result === r) ? null : r;
+        renderEditor();
+      };
+    });
+    root.querySelectorAll(".note-toggle").forEach(function(el){
+      el.onclick = function(){
+        var idx = el.getAttribute("data-idx");
+        state.noteOpen[idx] = !state.noteOpen[idx];
+        collectForm();
+        renderEditor();
+      };
+    });
+    root.querySelectorAll(".note-field").forEach(function(el){
+      el.oninput = function(){
+        var idx = parseInt(el.getAttribute("data-idx"),10);
+        entry.items[idx].note = el.value;
+      };
+    });
+
+    document.getElementById("saveDraftBtn").onclick = async function(){
+      collectForm();
+      entry.status = entry.status === "completed" ? "completed" : "draft";
+      await persistEntry(entry, {message:"임시저장 되었습니다"});
+      renderEditor();
+    };
+    document.getElementById("completeBtn").onclick = async function(){
+      collectForm();
+      if(!entry.site){ showToast("현장명을 입력해주세요"); return; }
+      if(!entry.signature){
+        if(!confirm("수급인 서명이 없습니다. 서명 없이 완료 처리하시겠습니까?")) return;
+      }
+      entry.status = "completed";
+      await persistEntry(entry, {message:"완료 처리되었습니다"});
+      renderEditor();
+    };
+    document.getElementById("printBtn").onclick = function(){
+      collectForm();
+      persistEntry(entry, {silent:true}).then(function(){
+        printEntry(entry);
+      });
+    };
+    if(FS_ACCESS_SUPPORTED){
+      document.getElementById("pdfFolderBtn").onclick = function(){
+        collectForm();
+        persistEntry(entry, {silent:true}).then(function(){
+          saveEntryPdfToFolder(entry, false);
+        });
+      };
+      document.getElementById("pdfFolderChangeBtn").onclick = function(){
+        collectForm();
+        persistEntry(entry, {silent:true}).then(function(){
+          saveEntryPdfToFolder(entry, true);
+        });
+      };
+    }
+
+    document.getElementById("sigOpenBox").onclick = function(){
+      collectForm();
+      openSignatureModal(function(dataUrl){
+        entry.signature = dataUrl;
+        renderEditor();
+      });
+    };
+    document.getElementById("clearSigBtn").onclick = function(){
+      collectForm();
+      entry.signature = null;
+      renderEditor();
+    };
+  }
+
+  function collectForm(){
+    var entry = state.entry;
+    var byId = function(id){ return document.getElementById(id); };
+    if(byId("f-date")) entry.date = byId("f-date").value || entry.date;
+    if(byId("f-site")) entry.site = byId("f-site").value;
+    if(byId("f-inspector")) entry.inspector = byId("f-inspector").value;
+    if(byId("f-etc")) entry.etc = byId("f-etc").value;
+    var cSel = byId("f-contractor");
+    if(cSel && cSel.value){
+      var parts = cSel.value.split("|||");
+      entry.contractorCompany = parts[0] || "";
+      entry.contractorContact = parts[1] || "";
+    }
+  }
+
+  // ---------- signature (fullscreen modal) ----------
+  function openSignatureModal(onSaved){
+    var overlay = document.createElement("div");
+    overlay.className = "sig-modal";
+    overlay.innerHTML =
+      '<div class="sig-modal-header">'+
+        '<span class="sig-modal-title">수급인 서명</span>'+
+        '<button type="button" class="sig-modal-close" id="sigModalClose">닫기</button>'+
+      '</div>'+
+      '<div class="sig-modal-hint">손가락으로 서명해주세요. 화면을 가로로 돌리면 더 넓게 쓸 수 있습니다.</div>'+
+      '<div class="sig-modal-canvas-wrap"><canvas id="sigModalCanvas"></canvas></div>'+
+      '<div class="sig-modal-actions">'+
+        '<button type="button" class="btn btn-ghost" id="sigModalClear">지우기</button>'+
+        '<button type="button" class="btn btn-primary" id="sigModalDone">완료</button>'+
+      '</div>';
+    document.body.appendChild(overlay);
+    document.body.style.overflow = "hidden";
+
+    var canvas = document.getElementById("sigModalCanvas");
+    var ctx = canvas.getContext("2d");
+    var ratio = window.devicePixelRatio || 1;
+
+    function sizeCanvas(){
+      var rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      ctx.scale(ratio, ratio);
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#12263A";
+    }
+    // 모달이 레이아웃을 잡은 다음 캔버스 크기를 측정해야 하므로 다음 프레임에서 실행
+    requestAnimationFrame(function(){ sizeCanvas(); });
+
+    var drawing = false, lastX = 0, lastY = 0;
+    function pos(e){
+      var r = canvas.getBoundingClientRect();
+      var cx = (e.touches ? e.touches[0].clientX : e.clientX);
+      var cy = (e.touches ? e.touches[0].clientY : e.clientY);
+      return {x: cx - r.left, y: cy - r.top};
+    }
+    function start(e){ e.preventDefault(); drawing = true; var p = pos(e); lastX = p.x; lastY = p.y; }
+    function move(e){
+      if(!drawing) return;
+      e.preventDefault();
+      var p = pos(e);
+      ctx.beginPath(); ctx.moveTo(lastX,lastY); ctx.lineTo(p.x,p.y); ctx.stroke();
+      lastX = p.x; lastY = p.y;
+    }
+    function end(){ drawing = false; }
+
+    canvas.addEventListener("mousedown", start);
+    canvas.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+    canvas.addEventListener("touchstart", start, {passive:false});
+    canvas.addEventListener("touchmove", move, {passive:false});
+    canvas.addEventListener("touchend", end);
+
+    function closeModal(){
+      document.body.style.overflow = "";
+      overlay.remove();
+    }
+    document.getElementById("sigModalClose").onclick = closeModal;
+    document.getElementById("sigModalClear").onclick = function(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+    };
+    document.getElementById("sigModalDone").onclick = function(){
+      var dataUrl = canvas.toDataURL("image/png");
+      closeModal();
+      onSaved(dataUrl);
+    };
+  }
+
+  // ---------- print ----------
+  function buildPrintHtml(entry){
+    var formDef = FORM_TYPES[entry.formType] || FORM_TYPES.pipe;
+    var titleInner;
+    if(formDef.subTypes && formDef.subTypes.length){
+      titleInner = formDef.subTypes.map(function(st){
+        var marked = (entry.subType === st.id);
+        return marked ? '<span class="p-circle">'+escapeHtml(st.label)+'</span>' : escapeHtml(st.label);
+      }).join(', ');
+    } else {
+      titleInner = escapeHtml(formDef.label);
+    }
+    var html = "";
+    html += '<div class="p-title">작업장 순회점검일지 ('+titleInner+')</div>';
+    html += '<div class="p-form">'+escapeHtml(formDef.formNo)+'</div>';
+    html += '<div class="p-meta">';
+    html += '◆ 점검일 : '+formatDateKR(entry.date)+'<br>';
+    html += '◆ 현장명 : '+escapeHtml(entry.site)+'<br>';
+    html += '◆ 점검자 : '+escapeHtml(entry.inspector)+'<br>';
+    html += '◆ 수급자 : '+escapeHtml(entry.contractorCompany)+(entry.contractorContact ? " "+escapeHtml(entry.contractorContact) : "")+'</div>';
+    html += '<table class="p-table"><thead><tr><th class="p-no">NO</th><th>점검내용</th><th class="p-result">점검결과</th><th class="p-note">비고</th></tr></thead><tbody>';
+    entry.items.forEach(function(item){
+      html += '<tr><td class="p-no">'+item.no+'</td><td>'+escapeHtml(item.text)+'</td>';
+      html += '<td class="p-result">'+(item.result ? RESULT_SYMBOL[item.result] : "")+'</td>';
+      html += '<td class="p-note">'+escapeHtml(item.note)+'</td></tr>';
+    });
+    html += '</tbody></table>';
+    html += '<div class="p-legend">범례 : 양호(○), 보통(△), 불량(X), 해당없음(−)</div>';
+    html += '<div class="p-etc"><strong>특이사항 :</strong><br>'+escapeHtml(entry.etc).replace(/\n/g,"<br>")+'</div>';
+    html += '<div class="p-sign"><div>점검자 : '+escapeHtml(entry.inspector)+'</div>';
+    html += '<div>수급인 서명 : ';
+    if(entry.signature){ html += '<br><img src="'+entry.signature+'">'; }
+    else { html += '(미서명)'; }
+    html += '</div></div>';
+    html += '<div class="p-footer">SCGS-00305-06(10)<br>서라벌도시가스㈜</div>';
+    return html;
+  }
+
+  function buildFileName(entry, ext){
+    var formDef = FORM_TYPES[entry.formType] || FORM_TYPES.pipe;
+    var subLabelForFile;
+    if(formDef.subTypes && formDef.subTypes.length && entry.subType){
+      var chosen = formDef.subTypes.filter(function(s){ return s.id === entry.subType; })[0];
+      subLabelForFile = chosen ? chosen.label : formDef.label;
+    } else {
+      subLabelForFile = formDef.label;
+    }
+    var siteLabelForFile = (entry.site || "현장미정").trim();
+    var fileName = "작업장 순회점검일지("+subLabelForFile+", "+siteLabelForFile+")";
+    fileName = fileName.replace(/[\\/:*?"<>|]/g, "_");
+    if(ext) fileName += "." + ext;
+    return fileName;
+  }
+
+  function printEntry(entry){
+    var area = document.getElementById("printArea");
+    area.innerHTML = buildPrintHtml(entry);
+
+    // PDF로 저장할 때 제안되는 파일명을 자동으로 맞추기 위해 문서 제목을 잠시 변경
+    document.title = buildFileName(entry, null);
+
+    setTimeout(function(){ window.print(); }, 100);
+  }
+
+  // ---------- 폴더에 직접 PDF 저장 (File System Access API, PC용 Chrome/Edge 전용) ----------
+  var FS_ACCESS_SUPPORTED = (typeof window.showDirectoryPicker === "function");
+
+  function idbOpen(){
+    return new Promise(function(resolve, reject){
+      var req = indexedDB.open("patrolAppFS", 1);
+      req.onupgradeneeded = function(){ req.result.createObjectStore("kv"); };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+  function idbGet(key){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("kv", "readonly");
+        var req = tx.objectStore("kv").get(key);
+        req.onsuccess = function(){ resolve(req.result || null); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+  function idbSet(key, value){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("kv", "readwrite");
+        var req = tx.objectStore("kv").put(value, key);
+        req.onsuccess = function(){ resolve(true); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+
+  async function ensureSaveFolder(forcePick){
+    var handle = null;
+    if(!forcePick){
+      try{ handle = await idbGet("pdfSaveDir"); }catch(e){ handle = null; }
+    }
+    if(!handle || forcePick){
+      handle = await window.showDirectoryPicker({ id: "patrol-pdf-folder", mode: "readwrite" });
+      await idbSet("pdfSaveDir", handle);
+    }
+    var perm = await handle.queryPermission({ mode: "readwrite" });
+    if(perm !== "granted"){
+      perm = await handle.requestPermission({ mode: "readwrite" });
+    }
+    if(perm !== "granted"){
+      throw new Error("폴더 접근 권한이 거부되었습니다");
+    }
+    return handle;
+  }
+
+  async function renderEntryToPdfBlob(entry){
+    var area = document.getElementById("printArea");
+    area.innerHTML = buildPrintHtml(entry);
+
+    // html2canvas가 정확히 캡처할 수 있도록 화면 밖(보이지 않는 위치)에서 A4 폭으로 잠시 표시
+    var prevStyle = area.getAttribute("style") || "";
+    area.style.display = "block";
+    area.style.position = "fixed";
+    area.style.left = "-10000px";
+    area.style.top = "0";
+    area.style.width = "794px"; // A4 폭 (96dpi 기준)
+    area.style.padding = "24px";
+    area.style.background = "#fff";
+
+    // 서명 이미지 등이 있으면 로딩 완료까지 대기
+    var imgs = area.querySelectorAll("img");
+    await Promise.all(Array.prototype.map.call(imgs, function(img){
+      if(img.complete) return Promise.resolve();
+      return new Promise(function(res){ img.onload = res; img.onerror = res; });
+    }));
+    await new Promise(function(res){ requestAnimationFrame(function(){ requestAnimationFrame(res); }); });
+
+    var canvas = await html2canvas(area, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+
+    // 원래 상태로 복구
+    area.setAttribute("style", prevStyle);
+
+    var pdf = new window.jspdf.jsPDF("p", "mm", "a4");
+    var pageWidthMm = 210, pageHeightMm = 297;
+    var imgWidthMm = pageWidthMm;
+    var imgHeightMm = canvas.height * imgWidthMm / canvas.width;
+    var offsetXMm = 0;
+    if(imgHeightMm > pageHeightMm){
+      // 한 페이지에 맞도록 비율 유지하며 축소
+      var scaleDown = pageHeightMm / imgHeightMm;
+      imgHeightMm = pageHeightMm;
+      imgWidthMm = imgWidthMm * scaleDown;
+      offsetXMm = (pageWidthMm - imgWidthMm) / 2;
+    }
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", offsetXMm, 0, imgWidthMm, imgHeightMm);
+    return pdf.output("blob");
+  }
+
+  async function saveEntryPdfToFolder(entry, forcePick){
+    if(!FS_ACCESS_SUPPORTED){
+      showToast("이 기능은 PC의 Chrome/Edge 브라우저에서만 사용할 수 있습니다");
+      return;
+    }
+    try{
+      var dirHandle = await ensureSaveFolder(forcePick);
+      showToast("PDF 생성 중입니다...");
+      var blob = await renderEntryToPdfBlob(entry);
+      var fileName = buildFileName(entry, "pdf");
+      var fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+      var writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      showToast("폴더에 저장되었습니다: " + fileName);
+    }catch(e){
+      if(e && (e.name === "AbortError")){
+        // 사용자가 폴더 선택 창을 취소한 경우 - 조용히 무시
+        return;
+      }
+      console.error("PDF 폴더 저장 실패", e);
+      showToast("폴더 저장에 실패했습니다"+(e && e.message ? (": "+e.message) : ""));
+    }
+  }
+
+  // ---------- 홈 화면에 추가 (PWA 설치) ----------
+  var deferredInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if(state.view === "list") renderList();
+  });
+  window.addEventListener("appinstalled", function(){
+    deferredInstallPrompt = null;
+  });
+  function isIOS(){
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  }
+  function isStandaloneMode(){
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+
+  // ---------- boot ----------
+  var ORIGINAL_TITLE = document.title;
+  window.addEventListener("afterprint", function(){
+    document.title = ORIGINAL_TITLE;
+  });
+
+  loadAll().then(function(){
+    render();
+  }).catch(function(err){
+    console.error(err);
+    root.innerHTML = '<div class="empty">불러오는 중 오류가 발생했습니다. 새로고침 해주세요.</div>';
+  });
+
+})();
+</script>
+</body>
+</html>
