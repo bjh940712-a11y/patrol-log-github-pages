@@ -1142,7 +1142,10 @@
       subLabelForFile = formDef.label;
     }
     var siteLabelForFile = (entry.site || "현장미정").trim();
-    var fileName = "작업장 순회점검일지("+subLabelForFile+", "+siteLabelForFile+")";
+    // 같은 현장을 여러 날짜에 걸쳐 점검하면 파일명이 똑같아져 이전 PDF를 덮어써 버리는 문제가
+    // 있었다. 점검일자(entry.date, YYYY-MM-DD)를 파일명에 넣어 날짜별로 구분되게 한다.
+    var dateLabelForFile = (entry.date || "").trim();
+    var fileName = "작업장 순회점검일지("+subLabelForFile+", "+dateLabelForFile+", "+siteLabelForFile+")";
     fileName = fileName.replace(/[\\/:*?"<>|]/g, "_");
     if(ext) fileName += "." + ext;
     return fileName;
